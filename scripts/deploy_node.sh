@@ -2,8 +2,8 @@
 # Run ON the GPU node, inside your Slurm job, from a clone of this repo:   bash scripts/deploy_node.sh
 # Puts the code where the launch scripts expect it (node-local /tmp is wiped with the job, so rerun after a new allocation),
 # builds the Python env, installs headless Chromium, and downloads the starting weights from Hugging Face.
-#   /tmp/slither/sp4/code     <- sp/        (self-play)            /tmp/slither/sp/policy_u659.pt  <- default SP_INIT
-#   /tmp/slither/live5/code   <- live/      (real-server PPO)      /tmp/slither/sp4/policy.pt      <- default live init
+#   /tmp/slither/sp4/code     <- sp/        (self-play)            /tmp/slither/sp/init_selfplay_v3_u683.pt <- default SP_INIT (v4 recipe)
+#   /tmp/slither/live5/code   <- live/      (real-server PPO)      /tmp/slither/sp4/policy.pt <- recommended/selfplay_pretrained.pt (default live init)
 #   /tmp/slither/harness      <- harness/   (browser env)          /tmp/slither/rl/code/web.sh     <- web/web.sh (dashboards)
 #   /tmp/slither/mg/venv      Python 3.11 + torch (the launch scripts use this interpreter)
 # Code-only redeploy after edits (skips env + weights):   CODE_ONLY=1 bash scripts/deploy_node.sh
@@ -31,7 +31,7 @@ ldd $T/harness/browsers/chromium_headless_shell-*/chrome-*/chrome-headless-shell
 $PY - <<PYEOF
 import shutil
 from huggingface_hub import hf_hub_download as get
-for src, dst in [("selfplay/v3/policy_u659.pt", "$T/sp/policy_u659.pt"), ("selfplay/v4/policy.pt", "$T/sp4/policy.pt")]:
+for src, dst in [("1_selfplay_pretrained/v3_old_view/selfplay_v3_u683.pt", "$T/sp/init_selfplay_v3_u683.pt"), ("recommended/selfplay_pretrained.pt", "$T/sp4/policy.pt")]:
     shutil.copy(get("$HF", src), dst); print("weights:", src, "->", dst)
 PYEOF
 curl -s -o /dev/null -w "slither.io reachable: HTTP %{http_code}\n" --max-time 10 http://slither.io/ || echo "slither.io NOT reachable from this node"

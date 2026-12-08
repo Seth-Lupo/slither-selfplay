@@ -40,7 +40,8 @@ def main():
         net.load_state_dict(st["sd"]); ver = st["ver"]
         if "opt" in st: opt.load_state_dict(st["opt"]); print(f"resumed ver {ver}", flush=True)
     else:
-        net.load_state_dict(torch.load(f"{OUT}/init_policy.pt", map_location=dev, weights_only=False))
+        sd = torch.load(f"{OUT}/init_policy.pt", map_location=dev, weights_only=False)   # self-play (raw) or live ({ver, sd}) checkpoint
+        net.load_state_dict(sd["sd"] if "sd" in sd else sd)
     t_hf = time.time() - 1500
     while True:
         files = sorted(glob.glob(f"{OUT}/frag/f_*.npz"))

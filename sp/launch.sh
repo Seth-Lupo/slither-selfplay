@@ -3,7 +3,7 @@
 # Dashboard data -> $SP_ROOT/dash, served by web/web.sh on port 8773 (README: Dashboards).
 # SP_INIT= (empty) trains from scratch; an existing $SP_ROOT/ckpt.pt is always resumed first.   Stop: bash /tmp/slither/sp/code/stop.sh
 R=${SP_ROOT:-/tmp/slither/sp4}
-export SP_ROOT=$R SP_INIT=${SP_INIT-/tmp/slither/sp/policy_u659.pt} HF_HOME=/tmp/slither/mg/hf_home HF_TOKEN=$(cat /tmp/slither/mg/.hf_token) HF_HUB_DISABLE_PROGRESS_BARS=1 PYTHONUNBUFFERED=1
+export SP_ROOT=$R SP_INIT=${SP_INIT-/tmp/slither/sp/init_selfplay_v3_u683.pt} HF_HOME=/tmp/slither/mg/hf_home HF_TOKEN=$(cat /tmp/slither/mg/.hf_token) HF_HUB_DISABLE_PROGRESS_BARS=1 PYTHONUNBUFFERED=1
 mkdir -p $R/dash $R/logs; rm -f $R/STOP
 # public dashboard: page + data link; (re)start web server + tunnel if they are not running
 mkdir -p /tmp/slither/rl/web/sp; cp $R/code/dash/index.html /tmp/slither/rl/web/sp/index.html; ln -sfn $R/dash /tmp/slither/rl/web/sp/data

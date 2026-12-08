@@ -12,8 +12,8 @@ You can start from any of three points:
 | start from | what you get | entry point |
 |---|---|---|
 | **raw** | a fresh network, trained by self-play from scratch | `SP_INIT= bash sp/launch.sh` |
-| **self-play pretrained** | the sim policy (v3 u659, v4 u445, v4 final), used to continue self-play or as the starting point for live fine-tuning | `sp/launch.sh` (warm start or resume) / `LIVE_INIT=... live/launch.sh` |
-| **live fine-tuned** | the policies that played real servers (live4, live5) | `live/watch.py` (watch one game on your laptop), or as `LIVE_INIT` |
+| **self-play pretrained** | `recommended/selfplay_pretrained.pt`: simulator only, never played a real server. Use it to continue self-play or as the starting point for live fine-tuning | `sp/launch.sh` (resume) / `LIVE_INIT=... live/launch.sh` |
+| **live fine-tuned (full pipeline)** | `recommended/live_finetuned.pt`: the policy above after PPO on real servers | `live/watch.py` (watch one game on your laptop), or as `LIVE_INIT` to keep training |
 
 Other related repos:
 - [`Seth-Lupo/slither-bot`](https://github.com/Seth-Lupo/slither-bot) is a minimal "just watch it play" repo that ships `live4_v388`.
@@ -44,24 +44,30 @@ scripts/   deploy_node.sh (set up a GPU node), get_weights.sh (download checkpoi
 
 ## Weights (Hugging Face `mundoamundo/slither-selfplay`)
 
-**View** is the observation version. A policy only works with the code that built its inputs.
+The HF repo is organized by stage. Its README has the full family tree, and `manifest.json` lists the parent, view, required code and a description for every file.
 
-| path | what | code / view |
-|---|---|---|
-| `selfplay/v1_coiler/` | earliest sim run (6-channel net) | code not preserved (historical) |
-| `selfplay/v2/`, `selfplay/v2_aggr/` | v2 sim, standard and aggressive reward (8 ch, 8 scalars) | `sp/sim_v2_aggr.py` + `sp/train_v2_aggr.py` |
-| `selfplay/v3/policy_u659.pt` | **v3 update 659**: the start point for live4 and for v4 | `sp/sim_v3.py` + `sp/train_v3.py` |
-| `selfplay/v3/policy.pt` | v3 final (update ~1035, ~7.9B decisions) | same |
-| `selfplay/v4/policy_u208.pt`, `policy_u445.pt`, `policy.pt` | **v4** ("true-width" bodies, remains channel, zoom cap): u445 is the start point for live5 | `sp/sim.py` + `sp/train.py` (current) |
-| `live/live1/` | first live fine-tune, from v2 (v730, v809) | historical (old 8-channel net; live code not preserved) |
-| `live/live4/live4_v162 / v249 / v286 / v388_best` | live PPO from v3 u659. **v388 = the policy in slither-bot**: best run 7,468 length, 52 kills, 22 min | **old v3 view**: play it with slither-bot, not `live/obs.py` |
-| `live/live5/live5_v716, v818_meat_safe` | live PPO from v4 u445, "meat_safe" profile | current `live/obs.py` (v4 view) |
-| `live/live5/live5_v989_aggro` | after the aggro + meat_kill phase. **Default for `watch.py`**, and the policy the YouTube stream ran | current |
-| `live/live5/live5_v1006_final_antideath` | last checkpoint (short anti-death phase); the run stopped 2026-11-09 | current |
+```
+recommended/                 START HERE (all use the current code)
+  selfplay_pretrained.pt             pure self-play: v4 update 435, never played a real server
+  selfplay_pretrained_trainstate.pt  its full training state (optimizer + league), for resuming self-play
+  live_finetuned.pt                  full pipeline: that policy after PPO on real servers (live5 v989)
+  live_finetuned_last.pt             full pipeline, last checkpoint (live5 v1006)
+1_selfplay_pretrained/       every self-play checkpoint (uNNN = PPO update; ~7.7M decisions each)
+  v4_current_view/   u206, u389, u435_latest (+ _trainstate, stats.jsonl)
+  v3_old_view/       u683 (parent of live4 AND of v4), u1009_final
+  v2_old_net/, v1_old_net/   early runs, older net shapes
+2_live_finetuned/            self-play + PPO on real servers (vNNN = live learner update)
+  live5_from_selfplay_v4_current_view/   v716, v818 (meat_safe) -> v989 (aggro) -> v1006 (anti-death) + logs/
+  live4_from_selfplay_v3_old_view/       v162, v249 (+ trainstate), v286, v388_best (the slither-bot policy) + logs/
+  live1_from_selfplay_v2_old_net/        first attempt (historical)
+```
 
-Each self-play folder has `ckpt.pt` (150 MB: weights + optimizer + league pool + update counter, which `train.py` resumes from) and `stats.jsonl` (the dashboard series). Live folders have `episodes.jsonl` (one line per game) and `learner.jsonl`, plus `learner.pt` (optimizer state) where one was saved.
+The **view** is the observation version, and a policy only works with the code that built its inputs:
+- **v4 (current):** everything in `recommended/`, `v4_current_view/` and `live5_*` uses `sp/sim.py`, `sp/train.py` and `live/obs.py`.
+- **v3 (old):** `v3_old_view/` and `live4_*` use `sp/sim_v3.py`, `sp/train_v3.py` and `live/obs_v3view.py`, or slither-bot. They load into the current net without error but play badly with v4 inputs.
+- **v1 and v2:** these have different net shapes (`sp/train_v2_aggr.py`).
 
-Policy files load with `Net().load_state_dict(ck["sd"] if "sd" in ck else ck)`. Live files are `{ver, sd}`, and self-play files are raw state_dicts.
+Policy files load with `Net().load_state_dict(ck["sd"] if "sd" in ck else ck)`. Live files are `{ver, sd}`, and self-play files are raw state_dicts. A self-play `*_trainstate.pt` placed at `$SP_ROOT/ckpt.pt` is resumed by `train.py`.
 
 The last 2,000 finished games in each run's log (mixed reward profiles, sampled actions, so not a controlled eval):
 
@@ -79,10 +85,10 @@ When live4 v388 was saved, its log recorded 67.7 s / 346 / 4.0 kills over its la
 
 ```bash
 uv venv --python 3.11 && uv pip install -r requirements.txt && .venv/bin/playwright install chromium
-bash scripts/get_weights.sh                      # policies only, ~200 MB -> weights/
-.venv/bin/python live/watch.py                   # live5_v989_aggro, 'meat_safe' profile; panel shows the action dial + what it sees
-.venv/bin/python live/watch.py --greedy --profile aggro --policy weights/live/live5/live5_v1006_final_antideath.pt
-.venv/bin/python live/watch.py --policy weights/selfplay/v4/policy_u445.pt   # the pure self-play policy, before real servers
+bash scripts/get_weights.sh                      # recommended/ policies, ~30 MB -> weights/   ('policies' = all, 'all' = + train states)
+.venv/bin/python live/watch.py                   # full pipeline (recommended/live_finetuned.pt), 'meat_safe' profile; panel shows the action dial + what it sees
+.venv/bin/python live/watch.py --policy weights/recommended/selfplay_pretrained.pt   # pure self-play, before real servers
+.venv/bin/python live/watch.py --greedy --profile aggro --policy weights/recommended/live_finetuned_last.pt
 ```
 
 ### 2. On the cluster (Tufts HPC or any Slurm cluster with an 8-GPU node)
@@ -98,10 +104,11 @@ bash scripts/deploy_node.sh          # code -> /tmp/slither/..., venv, Chromium,
 
 **Self-play**:
 ```bash
-bash /tmp/slither/sp4/code/launch.sh                       # warm start from v3 u659 (what v4 did)
-SP_INIT= bash /tmp/slither/sp4/code/launch.sh              # raw: from scratch
-# resume v4 exactly where it stopped (optimizer + league):
-/tmp/slither/mg/venv/bin/hf download mundoamundo/slither-selfplay selfplay/v4/ckpt.pt --local-dir /tmp/hf && cp /tmp/hf/selfplay/v4/ckpt.pt /tmp/slither/sp4/ckpt.pt
+# continue the self-play pretraining exactly where it stopped (v4 u435, optimizer + league):
+/tmp/slither/mg/venv/bin/hf download mundoamundo/slither-selfplay recommended/selfplay_pretrained_trainstate.pt --local-dir /tmp/hf \
+  && mkdir -p /tmp/slither/sp4 && cp /tmp/hf/recommended/selfplay_pretrained_trainstate.pt /tmp/slither/sp4/ckpt.pt
+bash /tmp/slither/sp4/code/launch.sh                       # resumes ckpt.pt if present; otherwise warm-starts from v3 u683 (how v4 began)
+SP_INIT= bash /tmp/slither/sp4/code/launch.sh              # raw: from scratch (with no ckpt.pt in /tmp/slither/sp4)
 bash /tmp/slither/sp4/code/stop.sh
 ```
 Logs are in `/tmp/slither/sp4/logs/train.log`. Checkpoints go to `/tmp/slither/sp4/{ckpt,policy}.pt` every 10 minutes (`touch /tmp/slither/sp4/SAVE` forces one). Pass `train.py` arguments (`--arenas --snakes --lr ...`) by editing `launch.sh`.
@@ -111,8 +118,8 @@ Logs are in `/tmp/slither/sp4/logs/train.log`. Checkpoints go to `/tmp/slither/s
 # 1. proxies: one per line, host:port:user:pass (Webshare format) or scheme://user:pass@host:port
 cp my_proxies.txt /tmp/slither/proxies.txt
 # 2. launch: NP actor processes x 2 proxies x 3 games each (NP=30 -> 180 games, needs 60 proxies); learner on GPU 3
-LIVE_INIT=/tmp/slither/sp4/policy.pt NP=30 bash /tmp/slither/live5/code/launch.sh
-#    other starts: LIVE_INIT=<downloaded weights/live/live5/live5_v1006_final_antideath.pt>  (continue live5)
+LIVE_INIT=/tmp/slither/sp4/policy.pt NP=30 bash /tmp/slither/live5/code/launch.sh    # = recommended/selfplay_pretrained.pt after deploy
+#    continue the full pipeline instead: LIVE_INIT=<downloaded recommended/live_finetuned_last.pt>
 bash /tmp/slither/live5/code/stop.sh
 ```
 `init_policy.pt` is copied only if `/tmp/slither/live5/init_policy.pt` doesn't exist yet. Delete `/tmp/slither/live5` to start a fresh run. The current reward-profile mix is `LIVE_MIX` in `live/obs.py`, and learner hyperparameters are at the top of `live/learn.py`.

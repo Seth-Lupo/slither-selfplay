@@ -1,7 +1,7 @@
 """Watch the policy play real slither.io in a visible browser on this machine (one game, your own connection).
 
-  .venv/bin/python live/watch.py                 # live5_v989_aggro (weights/, via scripts/get_weights.sh), 'meat_safe' profile, sampling
-  ... watch.py --greedy --profile aggro --policy weights/selfplay/v4/policy_u445.pt
+  .venv/bin/python live/watch.py                 # weights/recommended/live_finetuned.pt (scripts/get_weights.sh), 'meat_safe' profile, sampling
+  ... watch.py --greedy --profile aggro --policy weights/recommended/selfplay_pretrained.pt
 Loops forever (restarts after errors); every game is recorded with the panel to ~/slither/clips/ (--clips '' to turn off).
 
 Profiles (graze, remains, kill, |death|): meat, meat_safe, meat_kill, hunter, aggro (see obs.py SWEEP). Ctrl-C to quit.
@@ -188,7 +188,7 @@ async def play_one(a, b, net, prof, clips):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--policy", default=os.path.join(ROOT, "weights/live/live5/live5_v989_aggro.pt"))
+    p.add_argument("--policy", default=os.path.join(ROOT, "weights/recommended/live_finetuned.pt"))
     p.add_argument("--profile", default="meat_safe", choices=list(O.SWEEP))
     p.add_argument("--w", type=float, nargs=4, metavar=("GRAZE", "REMAINS", "KILL", "DEATH"), help="custom profile, e.g. --w 0.3 8 2 15 (death as a positive number)"); p.add_argument("--greedy", action="store_true")
     p.add_argument("--shield", action=argparse.BooleanOptionalAction, default=False, help="veto moves that hit a body or the edge within 0.5 s")

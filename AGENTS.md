@@ -5,11 +5,12 @@ Read README.md first (layout, weights table, how to launch). Things that aren't 
 - **The observation is the contract.** `sp/sim.py` (`World.observe`) and `live/obs.py` (`build`, `scalars`) must produce the
   same 9x64x64 + 14 tensor for the same situation. Change one, change both, and a checkpoint trained before the change
   won't work after it. `NCH, NSC, NA, OBS` in sim.py set the Net's shapes.
-- **Versions.** v4 view = current `sp/sim.py` + `live/obs.py`. Checkpoints `selfplay/v3*` and `live/live4/*` use the old v3
+- **Versions.** v4 view = current `sp/sim.py` + `live/obs.py`. Checkpoints in `1_selfplay_pretrained/v3_old_view/` and `2_live_finetuned/live4_*` use the old v3
   view (`sp/sim_v3.py`, `live/obs_v3view.py`). They load into the same Net, but they'll play badly with the v4 view and won't error.
-  `selfplay/v1*`, `v2*` and `live/live1/*` have different shapes (`sp/train_v2_aggr.py` Net).
+  `v1_old_net/`, `v2_old_net/` and `live1_*` have different shapes (`sp/train_v2_aggr.py` Net).
 - **Action convention.** Positive turn = increasing angle in raw screen coords (y down). `obs.turn_of` maps action -> turn; the
   sim models the control lag and turn gain, so there's no compensation on the live side.
+- **Which checkpoint is what:** `manifest.json` in the HF repo (parent, view, code, description for every file).
 - **Checkpoint formats.** sp: `ckpt.pt` = {net, opt, upd, decisions, elapsed, pool, args}, `policy.pt` = raw state_dict.
   live: `policy.pt` = {ver, sd}, `learner.pt` = {ver, sd, opt}.
 - **Runtime layout on the node** (launch scripts hardcode it; `scripts/deploy_node.sh` builds it): `/tmp/slither/{sp4,live5,harness,rl,mg/venv}`.
