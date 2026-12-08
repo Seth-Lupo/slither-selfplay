@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slither Live Games</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#111827;--ink2:#4b5563;--mute:#9ca3af;--line:#e5e7eb;--cur:#0f9d6b;--snap:#d97706;--accent:#2563eb;--bad:#dc2626;--good:#0f9d6b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0e13;--card:#131820;--ink:#e5e7eb;--ink2:#9ca3af;--mute:#6b7280;--line:#232a35;--cur:#34d399;--snap:#f59e0b;--accent:#60a5fa;--bad:#f87171;--good:#34d399}}
+:root[data-theme="dark"]{--bg:#0b0e13;--card:#131820;--ink:#e5e7eb;--ink2:#9ca3af;--mute:#6b7280;--line:#232a35;--cur:#34d399;--snap:#f59e0b;--accent:#60a5fa;--bad:#f87171;--good:#34d399}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif}
+a{color:var(--accent)}.wrap{max-width:1400px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:20px;margin:0;font-weight:650}h2{font-size:13px;margin:0 0 10px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--ink2);font-size:13px}
+.grid{display:grid;gap:12px}.k6{grid-template-columns:repeat(6,1fr)}.c2{grid-template-columns:1fr 1fr}
+@media(max-width:900px){.k6{grid-template-columns:repeat(3,1fr)}}@media(max-width:640px){.k6{grid-template-columns:repeat(2,1fr)}.c2{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi .l{font-size:12px;color:var(--ink2)}.kpi .v{font-size:24px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}.kpi .d{font-size:12px;color:var(--mute);margin-top:2px}
+section{margin-top:18px}svg{display:block;width:100%;height:auto}.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-bottom:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+.filt{margin:6px 0 10px;font-size:13px;color:var(--mute)}.filt input,.filt select{background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer}
+.tile img{width:100%;aspect-ratio:2/1;display:block;background:#000;image-rendering:pixelated}
+.tile .c{display:flex;justify-content:space-between;font-size:12px;padding:5px 8px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.tile.dead{opacity:.55}.tag{font-size:11px;padding:0 5px;border-radius:4px;border:1px solid var(--line);margin-left:4px}
+#big{position:fixed;inset:0;background:rgba(0,0,0,.95);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+#big img{width:min(96vw,170vh);aspect-ratio:2/1;image-rendering:pixelated;border-radius:8px}#big .c{color:#e5e7eb;text-align:center;margin-top:8px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}td{padding:6px 0;border-bottom:1px solid var(--line);text-align:right}td:first-child{color:var(--ink2);text-align:left}tr:first-child td{color:var(--mute);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>Slither live · fine-tuning live5</h1><div class="sub">Self-play v4 policy (true-width view) learning with PPO in 180 real slither.io games · conditioned on meat + survival first, kills second · every 10th game plays greedily</div></div>
+  <div class="sub" id="status">loading…</div>
+</header>
+<div class="grid k6" id="kpis"></div>
+<section class="grid c2">
+  <div class="card"><h2>Best length per game · percentile bands per 200 games</h2><div class="legend"><span><i style="background:var(--cur)"></i>median</span><span><i style="background:var(--cur);opacity:.35"></i>p25–p75</span><span><i style="background:var(--cur);opacity:.15"></i>p10–p90</span><span><i style="background:var(--mute)"></i>live4 best (median)</span></div><div id="ch_best"></div></div>
+  <div class="card"><h2>Survival per game (s) · percentile bands per 200 games</h2><div class="legend"><span><i style="background:var(--accent)"></i>median</span><span><i style="background:var(--accent);opacity:.35"></i>p25–p75</span><span><i style="background:var(--mute)"></i>live4 best (median)</span></div><div id="ch_surv"></div></div>
+  <div class="card"><h2>Best length distribution · first 500 vs latest 500 games</h2><div class="legend"><span><i style="background:var(--mute)"></i>first 500</span><span><i style="background:var(--cur)"></i>latest 500</span></div><div id="ch_hist"></div></div>
+  <div class="card"><h2>By reward profile · last 1,000 games</h2><table id="ptab"></table></div>
+</section>
+<section>
+  <h2>Games · tiles show what the policy sees (enemy bodies green, own body blue, heads white, food purple, remains gold, edge red) · click to watch: the real game renders only while watched</h2>
+  <div class="filt">min length <input id="fmin" type="number" value="0" step="50" style="width:80px"> &nbsp;sort <select id="fsort"><option value="len">longest first</option><option value="kills">most kills</option><option value="sid">game #</option></select> &nbsp;<label><input id="falive" type="checkbox" checked> alive only</label> &nbsp;show <select id="fn"><option>24</option><option selected>60</option><option>120</option><option>480</option></select> <span id="fcount" class="sub"></span></div><div class="tiles" id="tiles"></div>
+</section>
+</div>
+<div id="big" onclick="BIG=null;history.replaceState(null,'',' ');this.style.display='none'"><div><img id="bigimg"><div class="c" id="bigcap"></div></div></div>
+<script>
+const $=id=>document.getElementById(id), css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const fmt=(x,d=1)=>x==null||isNaN(x)?'–':(+x).toFixed(d);
+let BIG=null, SESS=[], BASE=null;
+const med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+const q=(a,p)=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
+let MARKS=[];function bands(el,E,key,col,base,logy){                       // percentile bands per block of 200 games (in time order)
+  const B=[];for(let i=0;i+50<=E.length;i+=200){const b=E.slice(i,i+200),v=b.map(e=>e[key]);B.push([b[b.length>>1].t,q(v,.1),q(v,.25),q(v,.5),q(v,.75),q(v,.9),b.length])}
+  if(B.length<1){$(el).innerHTML='<div class="sub">waiting for finished games…</div>';return}
+  const W=560,H=210,p={l:44,r:10,t:8,b:22},tr=v=>logy?Math.log10(Math.max(v,1)):v,iv=v=>logy?10**v:v;
+  let y0=logy?tr(Math.max(1,Math.min(...B.map(b=>b[1])))):0,y1=Math.max(...B.map(b=>tr(b[5])),base?tr(base):0)*1.04||1;
+  const x0=B[0][0],x1=B.length>1?B[B.length-1][0]:x0+1,X=x=>p.l+(x-x0)/(x1-x0||1)*(W-p.l-p.r),Y=y=>H-p.b-(tr(y)-y0)/(y1-y0||1)*(H-p.t-p.b);
+  let g=`<svg viewBox="0 0 ${W} ${H}">`;
+  for(let i=0;i<=4;i++){const yv=iv(y0+(y1-y0)*i/4);g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="${css('--line')}"/><text x="${p.l-6}" y="${Y(yv)+4}" font-size="10" text-anchor="end" fill="${css('--mute')}">${yv>=100?Math.round(yv):yv.toFixed(0)}</text>`}
+  const area=(a,b,o)=>`<path d="${B.map((r,i)=>(i?'L':'M')+X(r[0]).toFixed(1)+','+Y(r[a]).toFixed(1)).join('')}${[...B].reverse().map(r=>'L'+X(r[0]).toFixed(1)+','+Y(r[b]).toFixed(1)).join('')}Z" fill="${css(col)}" opacity="${o}"/>`;
+  if(B.length>1)g+=area(1,5,.13)+area(2,4,.3)+`<path d="${B.map((r,i)=>(i?'L':'M')+X(r[0]).toFixed(1)+','+Y(r[3]).toFixed(1)).join('')}" fill="none" stroke="${css(col)}" stroke-width="2.5"/>`;
+  else g+=`<circle cx="${X(B[0][0])}" cy="${Y(B[0][3])}" r="4" fill="${css(col)}"/>`;
+  for(const m of MARKS||[])if(m.t>=x0&&m.t<=x1)g+=`<line x1="${X(m.t)}" x2="${X(m.t)}" y1="${p.t}" y2="${H-p.b}" stroke="#ef4444" stroke-dasharray="3 3" stroke-width="1.5"/><text x="${X(m.t)+4}" y="${p.t+10}" font-size="10" fill="#ef4444">${m.label}</text>`;
+  if(base)g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(base)}" y2="${Y(base)}" stroke="${css('--mute')}" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+  const tl=t=>new Date(t*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  g+=`<text x="${p.l}" y="${H-6}" font-size="10" fill="${css('--mute')}">${tl(x0)}</text><text x="${W-p.r}" y="${H-6}" font-size="10" text-anchor="end" fill="${css('--mute')}">${tl(x1)} · ${E.length} games</text></svg>`;
+  $(el).innerHTML=g}
+function hist(el,A,Bv){                                        // log-binned best length, two outlines
+  if(!Bv.length){$(el).innerHTML='<div class="sub">waiting for finished games…</div>';return}
+  const W=560,H=210,p={l:10,r:10,t:8,b:24},edges=[10,20,40,70,100,150,200,300,500,700,1000,1500,2000,3000,5000,8000,1e9];
+  const h=a=>edges.slice(0,-1).map((e,i)=>a.filter(v=>v>=e&&v<edges[i+1]).length/Math.max(1,a.length));
+  const ha=h(A),hb=h(Bv),m=Math.max(...ha,...hb)||1,n=ha.length,bw=(W-p.l-p.r)/n;let g=`<svg viewBox="0 0 ${W} ${H}">`;
+  hb.forEach((v,i)=>{const hh=v/m*(H-p.t-p.b);g+=`<rect x="${p.l+i*bw+2}" y="${H-p.b-hh}" width="${bw-4}" height="${hh}" rx="2" fill="${css('--cur')}" opacity=".8"/>`});
+  g+=`<path d="${ha.map((v,i)=>`${i?'L':'M'}${p.l+i*bw},${H-p.b-v/m*(H-p.t-p.b)}L${p.l+(i+1)*bw},${H-p.b-v/m*(H-p.t-p.b)}`).join('')}" fill="none" stroke="${css('--mute')}" stroke-width="2"/>`;
+  edges.slice(0,-1).forEach((e,i)=>{if(i%2==0)g+=`<text x="${p.l+i*bw+bw/2}" y="${H-8}" font-size="10" text-anchor="middle" fill="${css('--mute')}">${e>=1000?e/1000+'k':e}</text>`});
+  $(el).innerHTML=g+'</svg>'}
+async function j(u){try{const r=await fetch(u+'?'+Date.now());return r.ok?await r.json():null}catch(e){return null}}
+async function lines(u){try{const r=await fetch(u+'?'+Date.now());if(!r.ok)return[];return(await r.text()).trim().split('\n').filter(Boolean).map(l=>JSON.parse(l))}catch(e){return[]}}
+function drawTiles(){if(pauseGrid())return;LASTDRAW=Date.now();
+  const el=$('tiles'),mn=+$('fmin').value||0,al=$('falive').checked,so=$('fsort').value,nn=+$('fn').value;
+  let L=SESS.filter(s=>s.score>=mn&&(!al||s.alive));
+  L.sort(so==='sid'?(a,b)=>a.sid-b.sid:so==='kills'?(a,b)=>(b.kills||0)-(a.kills||0):(a,b)=>b.score-a.score);
+  $('fcount').textContent=`${Math.min(nn,L.length)} of ${L.length} matching · ${SESS.length} games`;L=L.slice(0,nn);
+  const key=L.map(s=>s.sid).join(',');
+  if(el.dataset.key!==key){el.dataset.key=key;el.innerHTML=L.map(s=>`<div class="tile" id="t${s.sid}" onclick="openBig(${s.sid})"><img loading="lazy"><div class="c"><span></span><span></span></div></div>`).join('')}
+  for(const s of L){const t=$('t'+s.sid);if(!t)continue;t.classList.toggle('dead',!s.alive);
+    t.querySelector('img').src=`data/s/${s.sid}.jpg?${Math.floor(Date.now()/5000)}`;
+    const c=t.querySelectorAll('.c span');c[0].innerHTML=`#${s.sid}${s.greedy?'<span class="tag">eval</span>':''}${s.prof?' <span class="tag">'+s.prof+'</span>':''}${s.alive?'':' <span class="tag">respawning</span>'}`;
+    c[1].textContent=`length ${s.score}`}}
+let BUSY=false,Q=[],LASTK='',PLAY=false;            // focused game: fetch every new frame into a small buffer, play it out at a steady pace
+async function bigLoop(){if(BIG==null||BUSY)return;BUSY=true;const sid=BIG;
+  try{const r=await fetch(`data/s/${sid}.jpg?${Date.now()}`,{cache:'no-store'});const buf=new Uint8Array(await r.arrayBuffer());
+    let h=buf.length;for(let i=0;i<buf.length;i+=97)h=(h*31+buf[i])|0;const k=sid+':'+h;           // skip repeats of the same frame
+    if(sid===BIG&&k!==LASTK&&buf.length>500){LASTK=k;Q.push(URL.createObjectURL(new Blob([buf],{type:'image/jpeg'})));if(Q.length>8)URL.revokeObjectURL(Q.shift())}}
+  catch(e){}BUSY=false}
+function playOut(){if(BIG==null)return;if(!PLAY&&Q.length<1)return setTimeout(playOut,30);PLAY=Q.length>0;   // ~0.3 s jitter buffer
+  if(Q.length){const u=Q.shift(),im=$('bigimg'),old=im.src;im.src=u;if(old.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(old),500)}
+  setTimeout(playOut,Q.length>3?80:Q.length<1?125:100)}                                         // drift the pace to keep ~3 frames queued
+setInterval(bigLoop,40);
+function pauseGrid(){return BIG!=null&&$('big').style.display==='flex'}
+function openBig(sid){const fresh=BIG==null;BIG=sid;Q=[];LASTK='';PLAY=false;location.hash=sid;const ti=document.querySelector(`#t${sid} img`);if(ti&&ti.src)$('bigimg').src=ti.src;$('big').style.display='flex';bigLoop();refreshBig();if(fresh)playOut()}
+async function refreshBig(){if(BIG==null)return;const i=await j(`data/s/${BIG}.json`);
+  if(i)$('bigcap').textContent=`game #${BIG}${i.greedy?' (greedy eval)':''} · length ${i.score} · best ${i.best} · kills ${i.kills} · alive ${fmt(i.ep_s,0)} s${i.boost?' · boosting':''} · policy v${i.ver} — click to close`}
+async function tick(){
+  const acts=(await Promise.all([...Array(64).keys()].map(r=>j(`data/actor_${r}.json`)))).filter(a=>a&&Date.now()/1000-a.t<30);   // ignore stopped workers
+  SESS=acts.flatMap(a=>a.sessions).sort((a,b)=>a.sid-b.sid);
+  const E=(await lines('data/episodes.jsonl')).filter(e=>e.died);BASE=BASE||await j('data/baseline.json');MARKS=await j('data/marks.json')||[];
+  const L=await j('data/learner.json');const S=E.filter(e=>!e.greedy),G=E.filter(e=>e.greedy);const last=a=>a.slice(-100);
+  const alive=SESS.filter(s=>s.alive).length,dps=acts.reduce((a,x)=>a+x.dps,0);
+  const k=[['Games playing',`${alive}/${SESS.length}`,'live sessions'],['Decisions/s',fmt(dps,0),'all games'],['Policy version',L?L.ver:0,L?`last update ${fmt(L.steps,0)} steps`:'no update yet'],
+    ['Survival (median)',fmt(med(last(S).map(e=>e.seconds)),0)+' s',`last 100 games · live4 best ${BASE?fmt(BASE.sample.surv_med,0):'–'} s`],
+    ['Best length (median)',fmt(med(last(S).map(e=>e.best)),0),`last 100 games · live4 best ${BASE?fmt(BASE.sample.best_med,0):'–'}`],
+    ['Kills per game',fmt(last(E).reduce((a,e)=>a+(e.kills||0),0)/Math.max(1,last(E).length),2),`${E.length} games · live4 best ${BASE&&BASE.sample.kills?fmt(BASE.sample.kills,1):'–'}`]];
+  $('kpis').innerHTML=k.map(x=>`<div class="card kpi"><div class="l">${x[0]}</div><div class="v">${x[1]}</div><div class="d">${x[2]}</div></div>`).join('');
+  bands('ch_best',S,'best','--cur',BASE?BASE.sample.best_med:null,true);bands('ch_surv',S,'seconds','--accent',BASE?BASE.sample.surv_med:null,false);
+  hist('ch_hist',S.slice(0,500).map(e=>e.best),S.slice(-500).map(e=>e.best));
+  const R=S.slice(-1000),P=[...new Set(R.map(e=>e.prof).filter(Boolean))].sort();
+  $('ptab').innerHTML='<tr><td>profile</td><td>games</td><td>survival</td><td>best length</td><td>kills</td></tr>'+P.map(pn=>{const b=R.filter(e=>e.prof===pn);
+    return `<tr><td>${pn}</td><td>${b.length}</td><td>${fmt(med(b.map(e=>e.seconds)),0)} s</td><td>${fmt(med(b.map(e=>e.best)),0)}</td><td>${fmt(b.reduce((a,e)=>a+(e.kills||0),0)/b.length,2)}</td></tr>`}).join('');
+  drawTiles();refreshBig();
+  $('status').textContent='updated '+new Date().toLocaleTimeString()}
+tick();setInterval(tick,4000);let LASTDRAW=0;setTimeout(()=>['fmin','fsort','falive','fn'].forEach(id=>$(id).onchange=$(id).oninput=()=>{LASTDRAW=0;drawTiles()}),0);setInterval(()=>{if(SESS.length&&(!$('tiles').children.length||Date.now()-LASTDRAW>4900))drawTiles()},500);setInterval(refreshBig,1000);
+if(location.hash.length>1)openBig(+location.hash.slice(1));
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+torch
+numpy
+pillow
+scipy
+playwright
+huggingface_hub

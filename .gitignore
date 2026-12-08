@@ -1,0 +1,15 @@
+# code only: no weights, run data, envs, or credentials
+weights/
+clips/
+**/__pycache__/
+.venv/
+**/browsers/
+*.pt
+*.npz
+*.log
+.env
+*token*
+*creds*
+proxies*.txt
+.cpu_nodes
+.DS_Store
